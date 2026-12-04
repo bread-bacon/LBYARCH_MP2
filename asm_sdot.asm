@@ -17,7 +17,7 @@ loop_start:
     jmp loop_start
 
 loop_end:
-    movsd QWORD PTR [r9], xmm0 ; store result into sdot
+    movss REAL4 PTR [r9], xmm0 ; store result into sdot
     ret
 asm_sdot ENDP
 
