@@ -26,9 +26,6 @@
     <ClCompile Include="..\c_sdot.c">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="c_sdot.c">
-      <Filter>Source Files</Filter>
-    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\c_sdot.h">

@@ -28,18 +28,18 @@ static double time_kernel(kernel_fn k, int n, const real_t *A, const real_t *B, 
     return total / RUNS;
 }
 
-/* fast xorshift32 -> value in [0,1) (rand() is too slow for 2^30 elements) */
+/* fast xorshift32 -> value in [-1,1) */
 static real_t rnd(void)
 {
     static unsigned int x = 123456789u;
     x ^= x << 13; x ^= x >> 17; x ^= x << 5;
-    return (real_t)(x & 0xFFFFFFu) / 16777216.0f;
+    return (real_t)(x & 0xFFFFFFu) / 8388608.0f - 1.0f;
 }
 
 /* MAIN ****************/
 int main(void)
 {
-    const int exps[] = { 20, 24, 28 };   /* n = 2^20, 2^24, 2^28 (can't reach 2^30) */
+    const int exps[] = { 20, 24, 30 };   /* n = 2^20, 2^24, 2^30 (2^28-2^30) */
     printf("Build mode: %s | %d runs per kernel\n\n", MODE, RUNS);
 
     for (int s = 0; s < 3; s++) {
