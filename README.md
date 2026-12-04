@@ -51,4 +51,5 @@ C is faster at 2^20 and 2^24, and the assembly is about 20% faster at 2^30. Thes
 
 ## Short video showing your source code, compilation, and execution of the C and x86-64 program
 
-Demo Video Link:
+Demo Video Link: 
+https://youtu.be/zyRRk9CHjGk
