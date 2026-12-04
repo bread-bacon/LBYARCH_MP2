@@ -2,7 +2,7 @@
 #define C_SDOT_H
 
 /* real_t: element type used by both kernels*/
-typedef double real_t;
+typedef float real_t;
 
 /* C kernel: *sdot = sum_{i=0}^{n-1} A[i] * B[i] */
 void c_sdot(int n, const real_t *A, const real_t *B, real_t *sdot);
