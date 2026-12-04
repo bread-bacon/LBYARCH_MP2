@@ -143,7 +143,11 @@
     <MASM Include="..\asm_sdot.asm" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\test.c" />
+    <ClCompile Include="..\main.c" />
+    <ClCompile Include="..\c_sdot.c" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\c_sdot.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
