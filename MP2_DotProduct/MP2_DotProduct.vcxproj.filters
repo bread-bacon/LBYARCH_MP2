@@ -23,7 +23,7 @@
     <ClCompile Include="..\test.c">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="c_sdot.cpp">
+    <ClCompile Include="c_sdot.c">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
