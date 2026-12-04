@@ -1,0 +1,18 @@
+# Visual Studio cache & build outputs
+.vs/
+x64/
+x86/
+Debug/
+Release/
+*.obj
+*.exe
+*.pdb
+*.ilk
+*.tlog
+*.log
+*.lastbuildstate
+*.idb
+*.ipch
+*.opendb
+*.VC.db
+*.user
