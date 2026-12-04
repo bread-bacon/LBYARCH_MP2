@@ -4,119 +4,73 @@
 #include <windows.h>
 #include "c_sdot.h"
 
-#define NUM_RUNS 20
-
+#define RUNS 20
 #ifdef _DEBUG
-#define BUILD_MODE "DEBUG"
+#define MODE "DEBUG"
 #else
-#define BUILD_MODE "RELEASE"
+#define MODE "RELEASE"
 #endif
 
-/* ---------- helpers ---------- */
-
-static unsigned int rng_state = 123456789u;
-
-/* fast xorshift32 -> float in [0,1) (rand() is too slow for 2^30 elements) */
-static real_t next_value(void)
-{
-    rng_state ^= rng_state << 13;
-    rng_state ^= rng_state >> 17;
-    rng_state ^= rng_state << 5;
-    return (real_t)(rng_state & 0xFFFFFF) / (real_t)0x1000000;
-}
-
-static void init_vectors(real_t *A, real_t *B, int n)
-{
-    for (int i = 0; i < n; i++) {
-        A[i] = next_value();
-        B[i] = next_value();
-    }
-}
-
-static double now_ms(void)
-{
-    static LARGE_INTEGER freq = { 0 };
-    LARGE_INTEGER t;
-    if (freq.QuadPart == 0)
-        QueryPerformanceFrequency(&freq);
-    QueryPerformanceCounter(&t);
-    return (double)t.QuadPart * 1000.0 / (double)freq.QuadPart;
-}
-
-/* runs a kernel NUM_RUNS times, returns the average time in ms*/
 typedef void (*kernel_fn)(int, const real_t *, const real_t *, real_t *);
 
-static double time_kernel(kernel_fn kernel, int n,
-                          const real_t *A, const real_t *B, real_t *result)
+/* average time (ms) of the kernel call only, over RUNS runs */
+static double time_kernel(kernel_fn k, int n, const real_t *A, const real_t *B, real_t *out)
 {
-    double total = 0.0;
-
-    for (int r = 0; r < NUM_RUNS; r++) {
-        *result = 0;
-        double start = now_ms();
-        kernel(n, A, B, result);
-        double end = now_ms();
-        total += end - start;
+    LARGE_INTEGER f, t0, t1;
+    double total = 0;
+    QueryPerformanceFrequency(&f);
+    for (int r = 0; r < RUNS; r++) {
+        QueryPerformanceCounter(&t0);
+        k(n, A, B, out);
+        QueryPerformanceCounter(&t1);
+        total += (t1.QuadPart - t0.QuadPart) * 1000.0 / f.QuadPart;
     }
-    return total / NUM_RUNS;
+    return total / RUNS;
 }
 
-/* ---------- main ---------- */
+/* fast xorshift32 -> value in [0,1) (rand() is too slow for 2^30 elements) */
+static real_t rnd(void)
+{
+    static unsigned int x = 123456789u;
+    x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+    return (x & 0xFFFFFF) / 16777216.0;
+}
 
+/* MAIN ****************/
 int main(void)
 {
-    /*sizes: 2^20, 2^24, 2^30 (falls back to 2^29 / 2^28 if memory is short) */
-    const int exponents[] = { 20, 24, 30 };
-    const int num_sizes = (int)(sizeof(exponents) / sizeof(exponents[0]));
+    const int exps[] = { 20, 24, 30 };   /* n = 2^20, 2^24, 2^30 */
+    printf("Build mode: %s | %d runs per kernel\n\n", MODE, RUNS);
 
-    printf("=== Dot Product: C vs x86-64 ASM (scalar SIMD) ===\n");
-    printf("Build mode : %s\n", BUILD_MODE);
-    printf("Element    : %s (%zu bytes)\n", sizeof(real_t) == 4 ? "float" : "double", sizeof(real_t));
-    printf("Runs/kernel: %d\n\n", NUM_RUNS);
-
-    for (int s = 0; s < num_sizes; s++) {
-        int exp = exponents[s];
+    for (int s = 0; s < 3; s++) {
         real_t *A = NULL, *B = NULL;
+        int e = exps[s];
 
-        /* try the requested size, then reduce the exponent until it fits in memory */
-        for (; exp >= 20; exp--) {
-            size_t bytes = ((size_t)1 << exp) * sizeof(real_t);
-            A = (real_t *)malloc(bytes);
-            B = (real_t *)malloc(bytes);
-            if (A && B)
-                break;
-            free(A);
-            free(B);
-            A = B = NULL;
-            printf("[!] Could not allocate 2^%d elements per vector, trying 2^%d...\n", exp, exp - 1);
+        /* if 2^e doesn't fit in memory, step the exponent down (down to 2^20) */
+        for (; e >= 20; e--) {
+            A = malloc(((size_t)1 << e) * sizeof *A);
+            B = malloc(((size_t)1 << e) * sizeof *B);
+            if (A && B) break;
+            free(A); free(B); A = B = NULL;
         }
-        if (!A || !B) {
-            printf("[!] Allocation failed for requested n = 2^%d, skipping.\n\n", exponents[s]);
-            continue;
-        }
+        if (!A) { printf("Allocation failed for 2^%d, skipped\n\n", exps[s]); continue; }
 
-        int n = 1 << exp;
-        init_vectors(A, B, n);
+        int n = 1 << e;
+        for (int i = 0; i < n; i++) { A[i] = rnd(); B[i] = rnd(); }
 
-        real_t c_result = 0, asm_result = 0;
-        double c_avg   = time_kernel(c_sdot,   n, A, B, &c_result);
-        double asm_avg = time_kernel(asm_sdot, n, A, B, &asm_result);
+        real_t c_out, asm_out;
+        double c_ms   = time_kernel(c_sdot,   n, A, B, &c_out);
+        double asm_ms = time_kernel(asm_sdot, n, A, B, &asm_out);
 
-        /* correctness: C output is the answer key for the asm output */
-        double diff = fabs((double)c_result - (double)asm_result);
-        double rel  = (c_result != 0) ? diff / fabs((double)c_result) : diff;
-        int correct = (rel <= 1e-6);
+        /* C result is the answer key for the asm result */
+        int ok = fabs(c_out - asm_out) <= 1e-9 * fabs(c_out);
 
-        printf("n = 2^%d = %d\n", exp, n);
-        printf("  C   sdot = %.6f   avg time = %.4f ms\n", (double)c_result,   c_avg);
-        printf("  ASM sdot = %.6f   avg time = %.4f ms\n", (double)asm_result, asm_avg);
-        printf("  Correctness check (ASM vs C): %s (abs diff = %.9g)\n",
-               correct ? "PASS - x86-64 output matches C" : "FAIL - outputs differ", diff);
-        printf("  Speed: C/ASM time ratio = %.3fx\n\n", asm_avg > 0 ? c_avg / asm_avg : 0.0);
+        printf("n = 2^%d = %d\n", e, n);
+        printf("  C   sdot = %.6f   avg = %.4f ms\n", c_out, c_ms);
+        printf("  ASM sdot = %.6f   avg = %.4f ms\n", asm_out, asm_ms);
+        printf("  Correctness check (ASM vs C): %s\n\n", ok ? "PASS" : "FAIL");
 
-        free(A);
-        free(B);
+        free(A); free(B);
     }
-
     return 0;
 }
